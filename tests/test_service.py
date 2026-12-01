@@ -4,7 +4,8 @@
 提示：service 的每個函式都回傳 {"ok": ..., "message": ..., "data": ...}，大多只要檢查 ["ok"]。
 """
 import pytest
-
+from config import MAX_CLAIMS_PER_PERSON
+import repository as repo
 import service
 
 
@@ -22,6 +23,58 @@ def test_claim(sample_db, item_id, claimer, expected_ok):
 
 
 # ---------------- 第一輪：請從這裡開始加 ----------------
+# ---------------- 3. 空值邊界：claim 缺少 item_id ----------------
+def test_claim_none_item_id(sample_db):
+    before_items = repo.find_items(sample_db, None, None)
 
+    res = service.claim(sample_db, None, "王小明")
+
+    assert res["ok"] is False
+    assert "編號" in res["message"]
+    assert repo.find_items(sample_db, None, None) == before_items
+
+
+# ---------------- 4. 空值邊界：handle_message 空白或 None ----------------
+@pytest.mark.parametrize("bad_text", [None, "", "   ", "\t\n"])
+def test_handle_message_blank_or_none(db, fake_ai, bad_text):
+    called = False
+
+    def spy_ask(prompt):
+        nonlocal called
+        called = True
+        return "查詢|未知|未知"
+
+    # 若需測試 fake_ai 也可直接使用 fake_ai({})；這裡用 spy_ask 確保未呼叫 AI
+    _ = fake_ai
+    res = service.handle_message(db, bad_text, "王小明", spy_ask)
+
+    assert res["ok"] is False
+    assert "請輸入內容" in res["message"]
+    assert called is False
+    assert repo.find_items(db, None, None) == []
+
+
+# ---------------- 8. 剛好等於上限：每人認領數達 MAX_CLAIMS_PER_PERSON ----------------
+def test_claim_at_and_exceeding_max_limit(db):
+    claimer = "王小明"
+    # 準備 MAX_CLAIMS_PER_PERSON + 1 件可認領物品
+    item_ids = [
+        repo.add_item(db, "雨傘", "圖書館", f"測試物品 {i}")
+        for i in range(MAX_CLAIMS_PER_PERSON + 1)
+    ]
+
+    # 認領到剛好等於上限（第 1 ~ MAX_CLAIMS_PER_PERSON 件）都應該成功
+    for item_id in item_ids[:MAX_CLAIMS_PER_PERSON]:
+        res = service.claim(db, item_id, claimer)
+        assert res["ok"] is True
+
+    assert repo.count_claimed_by(db, claimer) == MAX_CLAIMS_PER_PERSON
+
+    # 剛好達上限後再認領第 MAX_CLAIMS_PER_PERSON + 1 件應被擋下
+    extra_res = service.claim(db, item_ids[-1], claimer)
+    assert extra_res["ok"] is False
+    assert str(MAX_CLAIMS_PER_PERSON) in extra_res["message"]
+    assert repo.count_claimed_by(db, claimer) == MAX_CLAIMS_PER_PERSON
+    assert repo.get_item(db, item_ids[-1])["status"] == "待認領"
 
 # ---------------- 第二輪：邊界與錯誤情況 ----------------
