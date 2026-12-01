@@ -62,3 +62,37 @@ def test_count_claimed_and_category_stats_boundary(sample_db):
             assert row == {"類別": cat_name, "總件數": 0, "待認領": 0, "已認領": 0}
 
 # ---------------- 第二輪：邊界與錯誤情況 ----------------
+def test_find_items_excludes_claimed_and_filters_properly(sample_db):
+    assert repository.mark_claimed(sample_db, 1, "王小明") is True
+
+    # 已認領的 1 號不應再出現在待認領清單
+    all_pending = repository.find_items(sample_db)
+    assert [item["id"] for item in all_pending] == [2, 3]
+
+    # 類別與地點篩選需同時成立
+    filtered = repository.find_items(sample_db, category="雨傘", location="教室")
+    assert filtered == [{"id": 3, "category": "雨傘", "location": "教室"}]
+
+
+def test_category_stats_counts_pending_and_claimed_separately(sample_db):
+    assert repository.mark_claimed(sample_db, 1, "王小明") is True
+    stats = {row["類別"]: row for row in repository.category_stats(sample_db)}
+
+    assert stats["雨傘"]["總件數"] == 2
+    assert stats["雨傘"]["待認領"] == 1
+    assert stats["雨傘"]["已認領"] == 1
+
+def test_category_stats_keeps_categories_without_items(db):
+    from config import CATEGORIES
+
+    stats = repository.category_stats(db)
+    stat_map = {row["類別"]: row for row in stats}
+
+    # 若 LEFT JOIN 被改成 JOIN，沒有物品的類別會消失，總數會少於 CATEGORIES
+    assert len(stats) == len(CATEGORIES)
+    assert set(stat_map.keys()) == set(CATEGORIES)
+
+    for row in stats:
+        assert row["總件數"] == 0
+        assert row["待認領"] == 0
+        assert row["已認領"] == 0
