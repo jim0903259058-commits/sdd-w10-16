@@ -78,3 +78,27 @@ def test_claim_at_and_exceeding_max_limit(db):
     assert repo.get_item(db, item_ids[-1])["status"] == "待認領"
 
 # ---------------- 第二輪：邊界與錯誤情況 ----------------
+# ---------------- P-S2：描述長度限制從 50 字變成 60 字 ----------------
+def test_report_found_description_over_50_chars_rejected(db):
+    desc_55 = "a" * 55
+    before_items = repo.find_items(db, None, None)
+
+    res = service.report_found(db, "雨傘", "圖書館", desc_55)
+
+    # 正常版（上限 50 字）：55 字應被拒絕，且資料庫不應新增資料
+    assert res["ok"] is False
+    assert "50" in res["message"]
+    assert repo.find_items(db, None, None) == before_items
+
+
+# ---------------- P-S3：登記時檢查地點是否在 LOCATIONS 清單內 ----------------
+def test_report_found_invalid_location_rejected(db):
+    invalid_location = "不在清單內的地點"
+    before_items = repo.find_items(db, None, None)
+
+    res = service.report_found(db, "雨傘", invalid_location, "測試")
+
+    # 正常版：不在 LOCATIONS 內的地點應被拒絕，且資料庫不應新增資料
+    assert res["ok"] is False
+    assert "地點" in res["message"] or "哪裡" in res["message"]
+    assert repo.find_items(db, None, None) == before_items
