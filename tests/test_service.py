@@ -102,3 +102,7 @@ def test_report_found_invalid_location_rejected(db):
     assert res["ok"] is False
     assert "地點" in res["message"] or "哪裡" in res["message"]
     assert repo.find_items(db, None, None) == before_items
+
+# ---------------- W12 第⼀輪 ----------------
+def test_w12_count_waiting(sample_db):
+    assert service.count_waiting(sample_db) == 3
