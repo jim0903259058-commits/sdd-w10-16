@@ -104,3 +104,8 @@ def test_w12_category_stats_after_claim(sample_db):
     assert stats["雨傘"]["總件數"] == 2
     assert stats["雨傘"]["已認領"] == 1
     assert stats["雨傘"]["待認領"] == 1
+
+# -------------- W14 第一輪 --------------
+def test_w14_stats_has_raincoat(sample_db):
+    names = [s["類別"] for s in repository.category_stats(sample_db)]
+    assert "雨衣" in names
