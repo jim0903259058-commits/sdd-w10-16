@@ -57,7 +57,7 @@ def make_keyword_ask():
             action = "登記"
         else:
             action = "未知"
-        category = _find_first(user_text, CATEGORIES) or "未知"
+        category = _find_first(user_text, CATEGORIES) or _find_alias(user_text) or "未知"
         location = _find_first(user_text, LOCATIONS) or "未知"
         return f"{action}|{category}|{location}"
     return ask
@@ -96,3 +96,13 @@ def to_halfwidth_digits(text):
     """W12 新增：把全形數字（０〜９）換成半形（0〜9），例如「３號」→「3號」。"""
     table = str.maketrans("０１２３４５６７８９", "0123456789")
     return text.translate(table)
+
+ALIASES = {"傘": "雨傘", "學生卡": "學生證", "保溫瓶": "水壺"}
+
+
+def _find_alias(text):
+    """原話裡沒有正式的類別名稱時，用別名再找一次；都沒有就回傳 None。"""
+    for word, category in ALIASES.items():
+        if word in text:
+            return category
+    return None
