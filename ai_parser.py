@@ -57,7 +57,7 @@ def make_keyword_ask():
             action = "登記"
         else:
             action = "未知"
-        category = _find_first(user_text, CATEGORIES) or  _find_alias(user_text) or "未知"
+        category = _find_first(user_text, CATEGORIES) or _find_alias(user_text) or "未知"
         location = _find_first(user_text, LOCATIONS) or "未知"
         return f"{action}|{category}|{location}"
     return ask
